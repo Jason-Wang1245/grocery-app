@@ -5,18 +5,15 @@ import { eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { db } from '../db';
 import { items as itemsTable, groups as groupsTable, groupItems } from '../db/schema';
-import type { Category } from './components/data';
 
-type ItemInput = { name: string; nameZh?: string | null; cat: Category; qty: number; image?: string | null };
-type GroupInput = { store: string; date: string; items: string[] };
+type ItemInput = { name: string; nameZh?: string | null; image?: string | null };
+type GroupInput = { store: string; date: string; items: { itemId: string; qty: number }[] };
 
 export async function createItem(data: ItemInput) {
   await db.insert(itemsTable).values({
     id: randomUUID(),
     name: data.name,
     nameZh: data.nameZh?.trim() ? data.nameZh.trim() : null,
-    cat: data.cat,
-    qty: data.qty,
     hue: 38,
     image: data.image ?? null,
   });
@@ -29,8 +26,6 @@ export async function updateItem(id: string, data: ItemInput) {
     .set({
       name: data.name,
       nameZh: data.nameZh?.trim() ? data.nameZh.trim() : null,
-      cat: data.cat,
-      qty: data.qty,
       image: data.image ?? null,
     })
     .where(eq(itemsTable.id, id));
@@ -53,7 +48,7 @@ export async function createGroup(data: GroupInput) {
     });
     if (data.items.length > 0) {
       await tx.insert(groupItems).values(
-        data.items.map((itemId, position) => ({ groupId: id, itemId, position })),
+        data.items.map((it, position) => ({ groupId: id, itemId: it.itemId, position, qty: it.qty })),
       );
     }
   });
@@ -69,7 +64,7 @@ export async function updateGroup(id: string, data: GroupInput) {
     await tx.delete(groupItems).where(eq(groupItems.groupId, id));
     if (data.items.length > 0) {
       await tx.insert(groupItems).values(
-        data.items.map((itemId, position) => ({ groupId: id, itemId, position })),
+        data.items.map((it, position) => ({ groupId: id, itemId: it.itemId, position, qty: it.qty })),
       );
     }
   });

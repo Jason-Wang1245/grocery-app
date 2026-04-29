@@ -2,15 +2,13 @@ import 'server-only';
 import { asc, desc } from 'drizzle-orm';
 import { db } from './index';
 import { items as itemsTable, groups as groupsTable } from './schema';
-import { placeholderImg, type Group, type Item, type Category } from '../app/components/data';
+import { placeholderImg, type Group, type Item } from '../app/components/data';
 
 function rowToItem(row: typeof itemsTable.$inferSelect): Item {
   return {
     id: row.id,
     name: row.name,
     nameZh: row.nameZh,
-    cat: row.cat as Category,
-    qty: row.qty,
     hue: row.hue,
     img: row.image ?? placeholderImg(row.name.toUpperCase(), row.hue, row.hue - 10),
   };
@@ -33,6 +31,6 @@ export async function getGroups(): Promise<Group[]> {
     store: g.store,
     date: g.date,
     completed: g.completed,
-    items: g.groupItems.map((gi) => gi.itemId),
+    items: g.groupItems.map((gi) => ({ itemId: gi.itemId, qty: gi.qty })),
   }));
 }

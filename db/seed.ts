@@ -1,6 +1,13 @@
-import { db } from './index';
+import postgres from 'postgres';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import * as schema from './schema';
 import { items as itemsTable, groups as groupsTable, groupItems } from './schema';
 import { CATALOGUE, GROUPS_SEED } from '../app/components/data';
+
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error('DATABASE_URL is not set');
+const client = postgres(url, { max: 1 });
+const db = drizzle(client, { schema });
 
 async function main() {
   console.log('Clearing tables…');
@@ -14,8 +21,6 @@ async function main() {
       id: it.id,
       name: it.name,
       nameZh: it.nameZh,
-      cat: it.cat,
-      qty: it.qty,
       hue: it.hue,
     })),
   );
@@ -30,7 +35,7 @@ async function main() {
     });
     if (g.items.length > 0) {
       await db.insert(groupItems).values(
-        g.items.map((itemId, position) => ({ groupId: g.id, itemId, position })),
+        g.items.map((it, position) => ({ groupId: g.id, itemId: it.itemId, position, qty: it.qty })),
       );
     }
   }

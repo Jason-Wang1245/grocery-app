@@ -5,8 +5,6 @@ export const items = pgTable('items', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   nameZh: text('name_zh'),
-  cat: text('cat').notNull(),
-  qty: integer('qty').notNull().default(1),
   hue: integer('hue').notNull().default(38),
   image: text('image'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -30,6 +28,7 @@ export const groupItems = pgTable(
       .notNull()
       .references(() => items.id, { onDelete: 'cascade' }),
     position: integer('position').notNull().default(0),
+    qty: integer('qty').notNull().default(1),
   },
   (t) => [primaryKey({ columns: [t.groupId, t.itemId] })],
 );

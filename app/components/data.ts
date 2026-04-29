@@ -1,31 +1,12 @@
-export type Category = 'Produce' | 'Dairy' | 'Bakery' | 'Meat' | 'Pantry' | 'Drinks';
-
 export type Locale = 'en' | 'zh';
 
 export type Item = {
   id: string;
   name: string;
   nameZh: string | null;
-  cat: Category;
-  qty: number;
   hue: number;
   img: string;
 };
-
-export const CATEGORY_LABELS: Record<Category, Record<Locale, string>> = {
-  Produce: { en: 'Produce', zh: '蔬果' },
-  Dairy:   { en: 'Dairy',   zh: '乳制品' },
-  Bakery:  { en: 'Bakery',  zh: '烘焙' },
-  Meat:    { en: 'Meat',    zh: '肉类' },
-  Pantry:  { en: 'Pantry',  zh: '食品柜' },
-  Drinks:  { en: 'Drinks',  zh: '饮料' },
-};
-
-export const ALL_LABEL: Record<Locale, string> = { en: 'All', zh: '全部' };
-
-export function categoryLabel(cat: 'All' | Category, locale: Locale): string {
-  return cat === 'All' ? ALL_LABEL[locale] : CATEGORY_LABELS[cat][locale];
-}
 
 export function displayName(item: Item, locale: Locale): string {
   if (locale === 'zh' && item.nameZh && item.nameZh.trim()) return item.nameZh;
@@ -48,7 +29,7 @@ export const STRINGS = {
   newItem:         { en: 'New item',         zh: '新增食材' },
   searchCat:       { en: 'Search the catalogue…', zh: '搜索食材库…' },
   noMatches:       { en: 'No matches. Try a different word.', zh: '没有匹配。换个词试试。' },
-  qtyShort:        { en: 'qty',              zh: '数量' },
+  qtyShort:        { en: 'Qty',              zh: '数量' },
   newEntry:        { en: 'New entry',        zh: '新条目' },
   editing:         { en: 'Editing',          zh: '编辑中' },
   addToCat:        { en: 'Add to the catalogue', zh: '添加到食材库' },
@@ -58,9 +39,6 @@ export const STRINGS = {
   removePhoto:     { en: 'Remove photo',     zh: '移除图片' },
   fieldName:       { en: 'Name',             zh: '名称' },
   fieldNameZh:     { en: 'Mandarin name',    zh: '中文名' },
-  fieldCategory:   { en: 'Category',         zh: '分类' },
-  fieldQuantity:   { en: 'Quantity',         zh: '数量' },
-  qtyHint:         { en: 'how many to add to a list by default', zh: '默认每次添加到清单的数量' },
   namePlaceholder: { en: 'e.g. Hass Avocado', zh: '例如：Hass 牛油果' },
   nameZhPlaceholder: { en: 'e.g. 牛油果',    zh: '例如：牛油果' },
   saveAdd:         { en: 'Add to catalogue', zh: '加入食材库' },
@@ -97,15 +75,17 @@ export function t(key: StringKey, locale: Locale): string {
   return STRINGS[key][locale];
 }
 
+export type GroupItem = { itemId: string; qty: number };
+
 export type Group = {
   id: string;
   store: string;
   date: string;
-  items: string[];
+  items: GroupItem[];
   completed: boolean;
 };
 
-export const STORES = ['Whole Foods', 'Trader Joe’s'] as const;
+export const STORES = ['Freshco', 'T&T'] as const;
 
 export function placeholderImg(label: string, hueA = 38, hueB = 30, light = 88): string {
   const a = `oklch(${light}% .04 ${hueA})`;
@@ -125,34 +105,34 @@ export function placeholderImg(label: string, hueA = 38, hueB = 30, light = 88):
 }
 
 const CATALOGUE_SEED: Omit<Item, 'img' | 'nameZh'>[] = [
-  { id: 'i01', name: 'Hass Avocado',           cat: 'Produce', qty: 4, hue: 130 },
-  { id: 'i02', name: 'Roma Tomato',            cat: 'Produce', qty: 6, hue: 20  },
-  { id: 'i03', name: 'Bunched Cilantro',       cat: 'Produce', qty: 1, hue: 145 },
-  { id: 'i04', name: 'Yellow Onion',           cat: 'Produce', qty: 3, hue: 75  },
-  { id: 'i05', name: 'Russet Potato',          cat: 'Produce', qty: 5, hue: 60  },
-  { id: 'i06', name: 'Lemon',                  cat: 'Produce', qty: 4, hue: 95  },
-  { id: 'i07', name: 'Baby Spinach',           cat: 'Produce', qty: 1, hue: 145 },
-  { id: 'i08', name: 'Garlic',                 cat: 'Produce', qty: 2, hue: 70  },
-  { id: 'i09', name: 'Whole Milk',             cat: 'Dairy',   qty: 1, hue: 80  },
-  { id: 'i10', name: 'Salted Butter',          cat: 'Dairy',   qty: 2, hue: 70  },
-  { id: 'i11', name: 'Greek Yogurt, Plain',    cat: 'Dairy',   qty: 1, hue: 80  },
-  { id: 'i12', name: 'Sharp Cheddar Block',    cat: 'Dairy',   qty: 1, hue: 50  },
-  { id: 'i13', name: 'Large Brown Eggs',       cat: 'Dairy',   qty: 1, hue: 50  },
-  { id: 'i14', name: 'Sourdough Loaf',         cat: 'Bakery',  qty: 1, hue: 45  },
-  { id: 'i15', name: 'Corn Tortillas',         cat: 'Bakery',  qty: 1, hue: 55  },
-  { id: 'i16', name: 'English Muffins',        cat: 'Bakery',  qty: 2, hue: 40  },
-  { id: 'i17', name: 'Boneless Chicken Thigh', cat: 'Meat',    qty: 2, hue: 25  },
-  { id: 'i18', name: 'Wild Salmon Fillet',     cat: 'Meat',    qty: 1, hue: 25  },
-  { id: 'i19', name: 'Ground Beef, 85/15',     cat: 'Meat',    qty: 1, hue: 20  },
-  { id: 'i20', name: 'Olive Oil, Extra Virgin', cat: 'Pantry', qty: 1, hue: 90  },
-  { id: 'i21', name: 'Kosher Salt',            cat: 'Pantry',  qty: 1, hue: 60  },
-  { id: 'i22', name: 'Black Peppercorns',      cat: 'Pantry',  qty: 1, hue: 30  },
-  { id: 'i23', name: 'Basmati Rice',           cat: 'Pantry',  qty: 1, hue: 50  },
-  { id: 'i24', name: 'Black Beans, Canned',    cat: 'Pantry',  qty: 3, hue: 35  },
-  { id: 'i25', name: 'Pasta, Rigatoni',        cat: 'Pantry',  qty: 2, hue: 55  },
-  { id: 'i26', name: 'Sparkling Water',        cat: 'Drinks',  qty: 1, hue: 200 },
-  { id: 'i27', name: 'Cold Brew Concentrate',  cat: 'Drinks',  qty: 1, hue: 30  },
-  { id: 'i28', name: 'Oat Milk',               cat: 'Drinks',  qty: 2, hue: 75  },
+  { id: 'i01', name: 'Hass Avocado',            hue: 130 },
+  { id: 'i02', name: 'Roma Tomato',             hue: 20  },
+  { id: 'i03', name: 'Bunched Cilantro',        hue: 145 },
+  { id: 'i04', name: 'Yellow Onion',            hue: 75  },
+  { id: 'i05', name: 'Russet Potato',           hue: 60  },
+  { id: 'i06', name: 'Lemon',                   hue: 95  },
+  { id: 'i07', name: 'Baby Spinach',            hue: 145 },
+  { id: 'i08', name: 'Garlic',                  hue: 70  },
+  { id: 'i09', name: 'Whole Milk',              hue: 80  },
+  { id: 'i10', name: 'Salted Butter',           hue: 70  },
+  { id: 'i11', name: 'Greek Yogurt, Plain',     hue: 80  },
+  { id: 'i12', name: 'Sharp Cheddar Block',     hue: 50  },
+  { id: 'i13', name: 'Large Brown Eggs',        hue: 50  },
+  { id: 'i14', name: 'Sourdough Loaf',          hue: 45  },
+  { id: 'i15', name: 'Corn Tortillas',          hue: 55  },
+  { id: 'i16', name: 'English Muffins',         hue: 40  },
+  { id: 'i17', name: 'Boneless Chicken Thigh',  hue: 25  },
+  { id: 'i18', name: 'Wild Salmon Fillet',      hue: 25  },
+  { id: 'i19', name: 'Ground Beef, 85/15',      hue: 20  },
+  { id: 'i20', name: 'Olive Oil, Extra Virgin', hue: 90  },
+  { id: 'i21', name: 'Kosher Salt',             hue: 60  },
+  { id: 'i22', name: 'Black Peppercorns',       hue: 30  },
+  { id: 'i23', name: 'Basmati Rice',            hue: 50  },
+  { id: 'i24', name: 'Black Beans, Canned',     hue: 35  },
+  { id: 'i25', name: 'Pasta, Rigatoni',         hue: 55  },
+  { id: 'i26', name: 'Sparkling Water',         hue: 200 },
+  { id: 'i27', name: 'Cold Brew Concentrate',   hue: 30  },
+  { id: 'i28', name: 'Oat Milk',                hue: 75  },
 ];
 
 export const CATALOGUE: Item[] = CATALOGUE_SEED.map((it) => ({
@@ -161,15 +141,10 @@ export const CATALOGUE: Item[] = CATALOGUE_SEED.map((it) => ({
   img: placeholderImg(it.name.toUpperCase(), it.hue, it.hue - 10),
 }));
 
-export const CATEGORIES: ('All' | Category)[] = [
-  'All',
-  ...Array.from(new Set(CATALOGUE.map((i) => i.cat))),
-];
-
 export const GROUPS_SEED: Group[] = [
-  { id: 'g01', store: 'Whole Foods',     date: '2026-04-22', items: ['i01','i02','i03','i04','i06','i17','i20','i25'], completed: false },
-  { id: 'g02', store: 'Trader Joe’s', date: '2026-04-23', items: ['i09','i10','i13','i14','i28','i26'],            completed: false },
-  { id: 'g03', store: 'Whole Foods',     date: '2026-04-15', items: ['i05','i07','i08','i18','i21','i23'],            completed: true  },
+  { id: 'g01', store: 'Freshco', date: '2026-04-22', items: ['i01','i02','i03','i04','i06','i17','i20','i25'].map((id) => ({ itemId: id, qty: 1 })), completed: false },
+  { id: 'g02', store: 'T&T',     date: '2026-04-23', items: ['i09','i10','i13','i14','i28','i26'].map((id) => ({ itemId: id, qty: 1 })),            completed: false },
+  { id: 'g03', store: 'Freshco', date: '2026-04-15', items: ['i05','i07','i08','i18','i21','i23'].map((id) => ({ itemId: id, qty: 1 })),            completed: true  },
 ];
 
 export function fmtGroupDateLong(group: Group, locale: Locale = 'en'): string {

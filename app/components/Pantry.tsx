@@ -2,17 +2,14 @@
 
 import { useState, useMemo, useEffect, useRef, useTransition, type CSSProperties, type ReactNode } from 'react';
 import {
-  CATEGORIES,
   STORES,
   fmtGroupDateLong,
   fmtGroupDateShort,
   placeholderImg,
-  categoryLabel,
   displayName,
   t,
   type Group,
   type Item,
-  type Category,
   type Locale,
 } from './data';
 import {
@@ -197,23 +194,20 @@ type CatalogueProps = {
   onAdd: () => void;
   q: string;
   setQ: (s: string) => void;
-  cat: 'All' | Category;
-  setCat: (c: 'All' | Category) => void;
   surface: Surface;
   locale: Locale;
 };
-function Catalogue({ items, onOpen, onAdd, q, setQ, cat, setCat, surface, locale }: CatalogueProps) {
+function Catalogue({ items, onOpen, onAdd, q, setQ, surface, locale }: CatalogueProps) {
   const filtered = useMemo(() => {
     const norm = q.trim().toLowerCase();
     return items.filter((it) => {
-      if (cat !== 'All' && it.cat !== cat) return false;
       if (!norm) return true;
       return (
         it.name.toLowerCase().includes(norm) ||
         (it.nameZh ?? '').toLowerCase().includes(norm)
       );
     });
-  }, [items, q, cat]);
+  }, [items, q]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -280,11 +274,6 @@ function Catalogue({ items, onOpen, onAdd, q, setQ, cat, setCat, surface, locale
             }}>{I.plus}</button>
           )}
         </div>
-        <div style={{ display: 'flex', gap: 6, marginTop: 12, overflowX: 'auto', paddingBottom: 2 }}>
-          {CATEGORIES.map((c) => (
-            <Chip key={c} active={cat === c} onClick={() => setCat(c)}>{categoryLabel(c, locale)}</Chip>
-          ))}
-        </div>
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto' }}>
@@ -312,11 +301,8 @@ function Catalogue({ items, onOpen, onAdd, q, setQ, cat, setCat, surface, locale
               }}>{String(i + 1).padStart(2, '0')}</span>
               <Thumb item={it} size={48} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ font: `500 15px/1.3 ${PANTRY.body}`, color: PANTRY.ink, marginBottom: 2 }}>
+                <div style={{ font: `500 15px/1.3 ${PANTRY.body}`, color: PANTRY.ink }}>
                   {displayName(it, locale)}
-                </div>
-                <div style={{ font: `400 12px/1 ${PANTRY.body}`, color: PANTRY.inkMute }}>
-                  {categoryLabel(it.cat, locale)} · {t('qtyShort', locale)} {it.qty ?? 1}
                 </div>
               </div>
               <span style={{ color: PANTRY.inkMute, opacity: .5 }}>{I.chev}</span>
@@ -331,7 +317,7 @@ function Catalogue({ items, onOpen, onAdd, q, setQ, cat, setCat, surface, locale
 // ─────────────────────────── Item editor ───────────────────────────
 type ItemEditorProps = {
   item: Item | null;
-  onSave: (data: { name: string; nameZh: string | null; cat: Category; qty: number; image: string | null }) => void;
+  onSave: (data: { name: string; nameZh: string | null; image: string | null }) => void;
   onCancel: () => void;
   onDelete: () => void;
   surface: Surface;
@@ -355,13 +341,10 @@ function ItemEditor({ item, onSave, onCancel, onDelete, surface, locale }: ItemE
   const isNew = !item;
   const [name, setName] = useState(item?.name || '');
   const [nameZh, setNameZh] = useState(item?.nameZh || '');
-  const [cat, setCat]   = useState<Category>(item?.cat || 'Produce');
-  const [qty, setQty]   = useState<number>(item?.qty ?? 1);
   const itemHasUploaded = !!item && !item.img.startsWith('data:image/svg');
   const [image, setImage] = useState<string | null>(itemHasUploaded ? item!.img : null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const cats = CATEGORIES.filter((c): c is Category => c !== 'All');
   const previewImg = image || placeholderImg((name || 'NEW ITEM').toUpperCase(), 38, 28);
 
   const handlePickFile = () => fileInputRef.current?.click();
@@ -440,27 +423,11 @@ function ItemEditor({ item, onSave, onCancel, onDelete, surface, locale }: ItemE
           <Field label={t('fieldNameZh', locale)}>
             <Input value={nameZh} onChange={(e) => setNameZh(e.target.value)} placeholder={t('nameZhPlaceholder', locale)} />
           </Field>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <Field label={t('fieldCategory', locale)}>
-              <select value={cat} onChange={(e) => setCat(e.target.value as Category)}
-                style={{
-                  font: `500 14px/1 ${PANTRY.body}`, color: PANTRY.ink,
-                  padding: '10px 12px', borderRadius: 6, border: `1px solid ${PANTRY.rule}`,
-                  background: PANTRY.cardBg, outline: 'none', appearance: 'none',
-                }}>
-                {cats.map((c) => <option key={c} value={c}>{categoryLabel(c, locale)}</option>)}
-              </select>
-            </Field>
-            <Field label={t('fieldQuantity', locale)} hint={t('qtyHint', locale)}>
-              <Input type="number" min="1" step="1" value={qty}
-                onChange={(e) => setQty(Math.max(1, parseInt(e.target.value, 10) || 1))} />
-            </Field>
-          </div>
         </div>
       </div>
 
       <div style={{ display: 'flex', gap: 10, marginTop: 'auto', paddingTop: 16, borderTop: `1px solid ${PANTRY.ruleSoft}` }}>
-        <Btn kind="primary" onClick={() => onSave({ name, nameZh: nameZh.trim() || null, cat, qty, image })} disabled={!name.trim()}>
+        <Btn kind="primary" onClick={() => onSave({ name, nameZh: nameZh.trim() || null, image })} disabled={!name.trim()}>
           {I.check}<span>{isNew ? t('saveAdd', locale) : t('saveChanges', locale)}</span>
         </Btn>
         <Btn onClick={onCancel}>{t('cancel', locale)}</Btn>
@@ -493,7 +460,7 @@ function GroupsList({ groups, items, onOpen, onCompose, surface, onComplete, loc
         borderBottom: `1px solid ${PANTRY.ruleSoft}`,
       }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
-          <div>
+          <div style={{ paddingRight: surface === 'mobile' ? 64 : 0 }}>
             <div style={{
               font: `500 10px/1 ${PANTRY.mono}`, letterSpacing: '.22em',
               textTransform: 'uppercase', color: PANTRY.inkMute, marginBottom: 8,
@@ -511,6 +478,14 @@ function GroupsList({ groups, items, onOpen, onCompose, surface, onComplete, loc
             <Btn kind="primary" onClick={onCompose}>{I.plus}<span>{t('newList', locale)}</span></Btn>
           )}
         </div>
+        {surface === 'mobile' && (
+          <button onClick={onCompose} style={{
+            marginTop: 16, width: '100%', padding: '11px 14px', borderRadius: 6,
+            border: `1px solid ${PANTRY.rust}`, background: PANTRY.rust, color: PANTRY.paper,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+            cursor: 'pointer', font: `500 13px/1 ${PANTRY.body}`,
+          }}>{I.plus}<span>{t('newList', locale)}</span></button>
+        )}
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', padding: surface === 'mobile' ? '14px 18px 24px' : '22px 40px 40px' }}>
@@ -527,7 +502,13 @@ function GroupsList({ groups, items, onOpen, onCompose, surface, onComplete, loc
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {active.map((g) => {
-              const gItems = g.items.map((id) => itemMap[id]).filter(Boolean) as Item[];
+              const gItems = g.items
+                .map((gi) => {
+                  const item = itemMap[gi.itemId];
+                  return item ? { item, qty: gi.qty } : null;
+                })
+                .filter((x): x is { item: Item; qty: number } => x !== null);
+              const totalUnits = gItems.reduce((n, gi) => n + gi.qty, 0);
               return (
                 <article key={g.id}
                   onClick={() => onOpen(g)}
@@ -553,7 +534,7 @@ function GroupsList({ groups, items, onOpen, onCompose, surface, onComplete, loc
                       }}>{fmtGroupDateLong(g, locale)}</h3>
                       <div style={{
                         font: `400 12px/1 ${PANTRY.body}`, color: PANTRY.inkMute, marginTop: 6,
-                      }}>{gItems.length} {t('itemsCount', locale)}</div>
+                      }}>{totalUnits} {t('itemsCount', locale)}</div>
                     </div>
                     <button onClick={(e) => { e.stopPropagation(); onComplete(g.id); }}
                       title={t('markListComplete', locale)}
@@ -580,7 +561,7 @@ function GroupsList({ groups, items, onOpen, onCompose, surface, onComplete, loc
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <div style={{ display: 'flex' }}>
-                      {gItems.slice(0, 6).map((it, i) => (
+                      {gItems.slice(0, 6).map(({ item: it }, i) => (
                         <div key={it.id} style={{
                           width: 36, height: 36, borderRadius: 4,
                           background: `url("${it.img}") center/cover`,
@@ -602,7 +583,7 @@ function GroupsList({ groups, items, onOpen, onCompose, surface, onComplete, loc
                       flex: 1, font: `400 13px/1.4 ${PANTRY.body}`, color: PANTRY.inkSoft,
                       overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                     }}>
-                      {gItems.slice(0, 4).map((i) => displayName(i, locale)).join(locale === 'zh' ? '、' : ', ')}{gItems.length > 4 ? '…' : ''}
+                      {gItems.slice(0, 4).map(({ item, qty }) => qty > 1 ? `${displayName(item, locale)} ×${qty}` : displayName(item, locale)).join(locale === 'zh' ? '、' : ', ')}{gItems.length > 4 ? '…' : ''}
                     </div>
                   </div>
                 </article>
@@ -619,7 +600,7 @@ function GroupsList({ groups, items, onOpen, onCompose, surface, onComplete, loc
 type GroupComposerProps = {
   initial: Group | null;
   items: Item[];
-  onSave: (data: { store: string; date: string; items: string[] }) => void;
+  onSave: (data: { store: string; date: string; items: { itemId: string; qty: number }[] }) => void;
   onCancel: () => void;
   onComplete: (id: string) => void;
   surface: Surface;
@@ -629,7 +610,10 @@ function GroupComposer({ initial, items, onSave, onCancel, onComplete, surface, 
   const isNew = !initial;
   const [store, setStore] = useState<string>(initial?.store || STORES[0]);
   const [date, setDate]   = useState<string>(initial?.date || new Date().toISOString().slice(0, 10));
-  const [picked, setPicked] = useState<Set<string>>(new Set(initial?.items || []));
+  const [picked, setPicked] = useState<Map<string, number>>(
+    () => new Map((initial?.items || []).map((it) => [it.itemId, it.qty])),
+  );
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [q, setQ] = useState('');
 
   const filtered = useMemo(() => {
@@ -644,8 +628,15 @@ function GroupComposer({ initial, items, onSave, onCancel, onComplete, surface, 
   }, [items, q]);
 
   const toggle = (id: string) => {
-    const next = new Set(picked);
-    if (next.has(id)) next.delete(id); else next.add(id);
+    const next = new Map(picked);
+    if (next.has(id)) next.delete(id); else next.set(id, 1);
+    setPicked(next);
+  };
+  const bumpQty = (id: string, delta: number) => {
+    const next = new Map(picked);
+    const cur = next.get(id) ?? 1;
+    const v = cur + delta;
+    if (v < 1) next.delete(id); else next.set(id, v);
     setPicked(next);
   };
 
@@ -726,8 +717,10 @@ function GroupComposer({ initial, items, onSave, onCancel, onComplete, surface, 
             }}>
               {filtered.map((it) => {
                 const on = picked.has(it.id);
+                const qty = picked.get(it.id) ?? 0;
                 return (
-                  <button key={it.id} onClick={() => toggle(it.id)}
+                  <div key={it.id} role="button" tabIndex={0} onClick={() => toggle(it.id)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(it.id); } }}
                     style={{
                       display: 'flex', flexDirection: 'column',
                       textAlign: 'left', cursor: 'pointer',
@@ -765,12 +758,30 @@ function GroupComposer({ initial, items, onSave, onCancel, onComplete, surface, 
                         display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
                         minHeight: 34,
                       }}>{displayName(it, locale)}</div>
-                      <div style={{
-                        font: `400 11px/1 ${PANTRY.body}`, color: PANTRY.inkMute,
-                        marginTop: 4, letterSpacing: '.01em',
-                      }}>{categoryLabel(it.cat, locale)} · {t('qtyShort', locale)} {it.qty ?? 1}</div>
+                      {on && (
+                        <div onClick={(e) => e.stopPropagation()}
+                          style={{
+                            marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                            border: `1px solid ${PANTRY.rule}`, borderRadius: 6, background: PANTRY.cardBg,
+                          }}>
+                          <button type="button" aria-label="−" onClick={(e) => { e.stopPropagation(); bumpQty(it.id, -1); }}
+                            style={{
+                              flex: 1, padding: '6px 0', background: 'transparent', border: 'none',
+                              cursor: 'pointer', font: `500 14px/1 ${PANTRY.mono}`, color: PANTRY.inkSoft,
+                            }}>−</button>
+                          <span style={{
+                            minWidth: 22, textAlign: 'center',
+                            font: `500 13px/1 ${PANTRY.mono}`, color: PANTRY.ink,
+                          }}>{qty}</span>
+                          <button type="button" aria-label="+" onClick={(e) => { e.stopPropagation(); bumpQty(it.id, +1); }}
+                            style={{
+                              flex: 1, padding: '6px 0', background: 'transparent', border: 'none',
+                              cursor: 'pointer', font: `500 14px/1 ${PANTRY.mono}`, color: PANTRY.inkSoft,
+                            }}>+</button>
+                        </div>
+                      )}
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -794,18 +805,40 @@ function GroupComposer({ initial, items, onSave, onCancel, onComplete, surface, 
                   padding: 28, color: PANTRY.inkMute, font: `400 13px/1.5 ${PANTRY.body}`,
                   textAlign: 'center',
                 }}>{t('tickToBegin', locale)}</div>
-              ) : pickedItems.map((it) => (
-                <div key={it.id} style={{
-                  display: 'flex', alignItems: 'center', gap: 10,
-                  padding: '8px 22px',
-                }}>
-                  <Thumb item={it} size={28} />
-                  <div style={{ flex: 1, font: `500 13px/1.2 ${PANTRY.body}`, color: PANTRY.ink }}>{displayName(it, locale)}</div>
-                  <button onClick={() => toggle(it.id)} style={{
-                    background: 'transparent', border: 'none', color: PANTRY.inkMute, cursor: 'pointer', padding: 4,
-                  }}>{I.x}</button>
-                </div>
-              ))}
+              ) : pickedItems.map((it) => {
+                const qty = picked.get(it.id) ?? 1;
+                return (
+                  <div key={it.id} style={{
+                    display: 'flex', alignItems: 'center', gap: 10,
+                    padding: '8px 22px',
+                  }}>
+                    <Thumb item={it} size={28} />
+                    <div style={{ flex: 1, font: `500 13px/1.2 ${PANTRY.body}`, color: PANTRY.ink, minWidth: 0,
+                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                    }}>{displayName(it, locale)}</div>
+                    <div style={{
+                      display: 'flex', alignItems: 'center',
+                      border: `1px solid ${PANTRY.rule}`, borderRadius: 6, background: PANTRY.cardBg,
+                    }}>
+                      <button type="button" aria-label="−" onClick={() => bumpQty(it.id, -1)} style={{
+                        padding: '4px 8px', background: 'transparent', border: 'none',
+                        cursor: 'pointer', font: `500 13px/1 ${PANTRY.mono}`, color: PANTRY.inkSoft,
+                      }}>−</button>
+                      <span style={{
+                        minWidth: 18, textAlign: 'center',
+                        font: `500 12px/1 ${PANTRY.mono}`, color: PANTRY.ink,
+                      }}>{qty}</span>
+                      <button type="button" aria-label="+" onClick={() => bumpQty(it.id, +1)} style={{
+                        padding: '4px 8px', background: 'transparent', border: 'none',
+                        cursor: 'pointer', font: `500 13px/1 ${PANTRY.mono}`, color: PANTRY.inkSoft,
+                      }}>+</button>
+                    </div>
+                    <button onClick={() => toggle(it.id)} style={{
+                      background: 'transparent', border: 'none', color: PANTRY.inkMute, cursor: 'pointer', padding: 4,
+                    }}>{I.x}</button>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -816,11 +849,6 @@ function GroupComposer({ initial, items, onSave, onCancel, onComplete, surface, 
         padding: surface === 'mobile' ? '12px 18px' : '14px 40px',
         borderTop: `1px solid ${PANTRY.ruleSoft}`, background: PANTRY.paper,
       }}>
-        {surface === 'mobile' && (
-          <div style={{ font: `500 13px/1 ${PANTRY.body}`, color: PANTRY.inkSoft }}>
-            {pickedItems.length} {t('pickedSuffix', locale)}
-          </div>
-        )}
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
           <Btn onClick={onCancel}>{t('cancel', locale)}</Btn>
           {!isNew && initial && (
@@ -829,11 +857,106 @@ function GroupComposer({ initial, items, onSave, onCancel, onComplete, surface, 
             </Btn>
           )}
           <Btn kind="primary" disabled={pickedItems.length === 0}
-            onClick={() => onSave({ store, date, items: [...picked] })}>
+            onClick={() => onSave({ store, date, items: [...picked.entries()].map(([itemId, qty]) => ({ itemId, qty })) })}>
             {isNew ? <>{I.plus}<span>{t('saveList', locale)}</span></> : <>{I.check}<span>{t('save', locale)}</span></>}
           </Btn>
         </div>
       </div>
+
+      {surface === 'mobile' && pickedItems.length > 0 && !sheetOpen && (
+        <button type="button" onClick={() => setSheetOpen(true)}
+          style={{
+            position: 'fixed', right: 18, bottom: 80, zIndex: 40,
+            display: 'inline-flex', alignItems: 'center', gap: 8,
+            padding: '12px 16px', borderRadius: 999,
+            border: `1px solid ${PANTRY.rust}`, background: PANTRY.rust, color: PANTRY.paper,
+            font: `500 13px/1 ${PANTRY.body}`,
+            boxShadow: '0 6px 18px rgba(20,16,10,.28)',
+            cursor: 'pointer',
+          }}>
+          {I.list}
+          <span>{pickedItems.length} {t('pickedSuffix', locale)}</span>
+        </button>
+      )}
+
+      {surface === 'mobile' && sheetOpen && (
+        <div onClick={() => setSheetOpen(false)}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 50,
+            background: 'rgba(20,16,10,.45)',
+            display: 'flex', alignItems: 'flex-end',
+          }}>
+          <div onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%', maxHeight: '80vh',
+              background: PANTRY.paperDeep,
+              borderTopLeftRadius: 14, borderTopRightRadius: 14,
+              display: 'flex', flexDirection: 'column',
+              boxShadow: '0 -8px 24px rgba(0,0,0,.18)',
+            }}>
+            <div style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              padding: '14px 18px', borderBottom: `1px solid ${PANTRY.rule}`,
+            }}>
+              <div>
+                <div style={{
+                  font: `500 10px/1 ${PANTRY.mono}`, letterSpacing: '.22em',
+                  textTransform: 'uppercase', color: PANTRY.inkMute, marginBottom: 4,
+                }}>{t('onTheList', locale)}</div>
+                <div style={{ font: `400 20px/1 ${PANTRY.display}`, color: PANTRY.ink }}>
+                  {pickedItems.length} {t(pickedItems.length === 1 ? 'itemSingular' : 'itemPlural', locale)}
+                </div>
+              </div>
+              <button type="button" onClick={() => setSheetOpen(false)}
+                style={{
+                  background: 'transparent', border: 'none', cursor: 'pointer',
+                  color: PANTRY.inkSoft, padding: 6,
+                }}>{I.x}</button>
+            </div>
+            <div style={{ flex: 1, overflowY: 'auto', padding: '6px 0' }}>
+              {pickedItems.length === 0 ? (
+                <div style={{
+                  padding: 28, color: PANTRY.inkMute, font: `400 13px/1.5 ${PANTRY.body}`,
+                  textAlign: 'center',
+                }}>{t('tickToBegin', locale)}</div>
+              ) : pickedItems.map((it) => {
+                const qty = picked.get(it.id) ?? 1;
+                return (
+                  <div key={it.id} style={{
+                    display: 'flex', alignItems: 'center', gap: 10,
+                    padding: '10px 18px',
+                  }}>
+                    <Thumb item={it} size={32} />
+                    <div style={{ flex: 1, font: `500 14px/1.2 ${PANTRY.body}`, color: PANTRY.ink, minWidth: 0,
+                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                    }}>{displayName(it, locale)}</div>
+                    <div style={{
+                      display: 'flex', alignItems: 'center',
+                      border: `1px solid ${PANTRY.rule}`, borderRadius: 6, background: PANTRY.cardBg,
+                    }}>
+                      <button type="button" aria-label="−" onClick={() => bumpQty(it.id, -1)} style={{
+                        padding: '6px 10px', background: 'transparent', border: 'none',
+                        cursor: 'pointer', font: `500 14px/1 ${PANTRY.mono}`, color: PANTRY.inkSoft,
+                      }}>−</button>
+                      <span style={{
+                        minWidth: 20, textAlign: 'center',
+                        font: `500 13px/1 ${PANTRY.mono}`, color: PANTRY.ink,
+                      }}>{qty}</span>
+                      <button type="button" aria-label="+" onClick={() => bumpQty(it.id, +1)} style={{
+                        padding: '6px 10px', background: 'transparent', border: 'none',
+                        cursor: 'pointer', font: `500 14px/1 ${PANTRY.mono}`, color: PANTRY.inkSoft,
+                      }}>+</button>
+                    </div>
+                    <button onClick={() => toggle(it.id)} style={{
+                      background: 'transparent', border: 'none', color: PANTRY.inkMute, cursor: 'pointer', padding: 6,
+                    }}>{I.x}</button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -856,7 +979,6 @@ export default function PantryApp({
 }: PantryAppProps) {
   const [view, setView]     = useState<View>(initialView);
   const [q, setQ]           = useState('');
-  const [cat, setCat]       = useState<'All' | Category>('All');
   const [editingItem, setEditingItem] = useState<Item | Record<string, never> | null>(null);
   const [activeGroup, setActiveGroup] = useState<Partial<Group> | null>(initialGroup);
   const [completing, setCompleting] = useState<string | null>(null);
@@ -887,7 +1009,7 @@ export default function PantryApp({
   const editingExisting = editingItem && 'id' in editingItem && editingItem.id ? (editingItem as Item) : null;
   const composingExisting = activeGroup && 'id' in activeGroup && activeGroup.id ? (activeGroup as Group) : null;
 
-  const handleSaveItem = (data: { name: string; nameZh: string | null; cat: Category; qty: number; image: string | null }) => {
+  const handleSaveItem = (data: { name: string; nameZh: string | null; image: string | null }) => {
     const target = editingExisting;
     setEditingItem(null);
     startTransition(async () => {
@@ -903,7 +1025,7 @@ export default function PantryApp({
       await deleteItem(id);
     });
   };
-  const handleSaveGroup = (data: { store: string; date: string; items: string[] }) => {
+  const handleSaveGroup = (data: { store: string; date: string; items: { itemId: string; qty: number }[] }) => {
     const target = composingExisting;
     setActiveGroup(null);
     setView('groups');
@@ -960,7 +1082,7 @@ export default function PantryApp({
       onSave={handleSaveGroup} onCancel={() => setActiveGroup(null)}
       onComplete={handleComplete} />
   ) : view === 'catalogue' ? (
-    <Catalogue surface={surface} locale={locale} items={items} q={q} setQ={setQ} cat={cat} setCat={setCat}
+    <Catalogue surface={surface} locale={locale} items={items} q={q} setQ={setQ}
       onOpen={(it) => setEditingItem(it)} onAdd={() => setEditingItem({})} />
   ) : (
     <GroupsList surface={surface} locale={locale} groups={groups} items={items}
