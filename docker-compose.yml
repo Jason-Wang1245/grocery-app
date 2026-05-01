@@ -6,6 +6,8 @@ services:
       - "3000:3000"
     environment:
       DATABASE_URL: ${DATABASE_URL}
+      SIGNAL_API_URL: ${SIGNAL_API_URL}
+      SIGNAL_SENDER: ${SIGNAL_SENDER}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
