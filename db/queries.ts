@@ -1,8 +1,8 @@
 import 'server-only';
 import { asc, desc } from 'drizzle-orm';
 import { db } from './index';
-import { items as itemsTable, groups as groupsTable } from './schema';
-import { placeholderImg, type Group, type Item } from '../app/components/data';
+import { items as itemsTable, groups as groupsTable, recipients as recipientsTable } from './schema';
+import { placeholderImg, type Group, type Item, type Recipient } from '../app/components/data';
 
 function rowToItem(row: typeof itemsTable.$inferSelect): Item {
   return {
@@ -33,4 +33,9 @@ export async function getGroups(): Promise<Group[]> {
     completed: g.completed,
     items: g.groupItems.map((gi) => ({ itemId: gi.itemId, qty: gi.qty })),
   }));
+}
+
+export async function getRecipients(): Promise<Recipient[]> {
+  const rows = await db.select().from(recipientsTable).orderBy(asc(recipientsTable.createdAt));
+  return rows.map((r) => ({ id: r.id, label: r.label, phone: r.phone }));
 }

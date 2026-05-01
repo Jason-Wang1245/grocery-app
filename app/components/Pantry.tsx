@@ -11,6 +11,7 @@ import {
   type Group,
   type Item,
   type Locale,
+  type Recipient,
 } from './data';
 import {
   createItem,
@@ -19,10 +20,13 @@ import {
   createGroup,
   updateGroup,
   completeGroup,
+  createRecipient,
+  deleteRecipient,
+  sendGroupToSignal,
 } from '../actions';
 
 type Surface = 'desktop' | 'mobile';
-type View = 'groups' | 'catalogue';
+type View = 'groups' | 'catalogue' | 'recipients';
 
 const PANTRY = {
   paper: '#f6f1e7',
@@ -66,6 +70,8 @@ const I = {
   book:   <Icon d={['M5 5a2 2 0 0 1 2-2h12v18H7a2 2 0 0 1-2-2V5z', 'M19 17H7a2 2 0 0 0-2 2']} />,
   arrow:  <Icon d="M5 12h14M13 6l6 6-6 6" />,
   arrowL: <Icon d="M19 12H5M11 6l-6 6 6 6" />,
+  send:   <Icon d={['M21 3L3 10l7 3 3 7 8-17z', 'M10 13l5-5']} />,
+  user:   <Icon d={['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4 21a8 8 0 0 1 16 0']} />,
 };
 
 type BtnKind = 'primary' | 'ghost' | 'bare' | 'danger';
@@ -439,19 +445,245 @@ function ItemEditor({ item, onSave, onCancel, onDelete, surface, locale }: ItemE
   );
 }
 
+// ─────────────────────────── Send picker ───────────────────────────
+type SendPickerProps = {
+  recipients: Recipient[];
+  locale: Locale;
+  onClose: () => void;
+  onManage: () => void;
+  onSend: (ids: string[]) => Promise<void>;
+};
+function SendPicker({ recipients, locale, onClose, onManage, onSend }: SendPickerProps) {
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [onClose]);
+
+  const toggle = (id: string) => {
+    const next = new Set(checked);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    setChecked(next);
+  };
+
+  const submit = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await onSend([...checked]);
+      setDone(true);
+      setTimeout(onClose, 900);
+    } catch (e) {
+      console.error(e);
+      setError(e instanceof Error ? e.message : 'Send failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div ref={ref} onClick={(e) => e.stopPropagation()}
+      style={{
+        position: 'absolute', top: 44, right: 0, zIndex: 30,
+        minWidth: 240, background: PANTRY.paper,
+        border: `1px solid ${PANTRY.rule}`, borderRadius: 8,
+        boxShadow: '0 8px 24px rgba(20,16,10,.18)',
+        padding: 12, display: 'flex', flexDirection: 'column', gap: 10,
+      }}>
+      <div style={{
+        font: `500 10px/1 ${PANTRY.mono}`, letterSpacing: '.18em',
+        textTransform: 'uppercase', color: PANTRY.inkMute,
+      }}>{locale === 'zh' ? '发送至 Signal' : 'Send to Signal'}</div>
+      {recipients.length === 0 ? (
+        <div style={{ font: `400 13px/1.4 ${PANTRY.body}`, color: PANTRY.inkSoft }}>
+          {locale === 'zh' ? '暂无收件人。' : 'No recipients yet.'}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
+          {recipients.map((r) => {
+            const on = checked.has(r.id);
+            return (
+              <label key={r.id} style={{
+                display: 'flex', alignItems: 'center', gap: 10,
+                padding: '7px 8px', borderRadius: 6, cursor: 'pointer',
+                background: on ? PANTRY.paperDeep : 'transparent',
+                border: `1px solid ${on ? PANTRY.rule : 'transparent'}`,
+              }}>
+                <input type="checkbox" checked={on} onChange={() => toggle(r.id)} disabled={busy || done} />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                  <span style={{ font: `500 13px/1 ${PANTRY.body}`, color: PANTRY.ink }}>{r.label}</span>
+                  <span style={{ font: `400 11px/1 ${PANTRY.mono}`, color: PANTRY.inkMute }}>{r.phone}</span>
+                </div>
+              </label>
+            );
+          })}
+        </div>
+      )}
+      {error && (
+        <div style={{
+          font: `400 11px/1.4 ${PANTRY.body}`, color: PANTRY.rustInk,
+          background: 'rgba(180,80,40,.08)', padding: '6px 8px', borderRadius: 4,
+          wordBreak: 'break-word',
+        }}>{error}</div>
+      )}
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between', alignItems: 'center' }}>
+        <button onClick={onManage} type="button" style={{
+          background: 'transparent', border: 'none', cursor: 'pointer',
+          font: `500 11px/1 ${PANTRY.body}`, color: PANTRY.inkSoft, padding: '6px 0',
+          textDecoration: 'underline',
+        }}>{locale === 'zh' ? '管理收件人' : 'Manage recipients'}</button>
+        <Btn kind="primary" onClick={submit} disabled={busy || done || checked.size === 0}>
+          {done ? (locale === 'zh' ? '已发送' : 'Sent') : busy ? (locale === 'zh' ? '发送中…' : 'Sending…') : (locale === 'zh' ? '发送' : 'Send')}
+        </Btn>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────── Recipients view ───────────────────────────
+type RecipientsViewProps = {
+  recipients: Recipient[];
+  surface: Surface;
+  locale: Locale;
+  onBack: () => void;
+};
+function RecipientsView({ recipients, surface, locale, onBack }: RecipientsViewProps) {
+  const [label, setLabel] = useState('');
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!label.trim() || !phone.trim()) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await createRecipient({ label: label.trim(), phone: phone.trim() });
+      setLabel(''); setPhone('');
+    } catch (err) {
+      console.error(err);
+      setError(err instanceof Error ? err.message : 'Failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = (id: string) => {
+    startTransition(async () => {
+      try { await deleteRecipient(id); } catch (e) { console.error(e); }
+    });
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <div style={{
+        padding: surface === 'mobile' ? '20px 18px 14px' : '36px 40px 22px',
+        borderBottom: `1px solid ${PANTRY.ruleSoft}`,
+      }}>
+        <button onClick={onBack} style={{
+          background: 'transparent', border: 'none', cursor: 'pointer',
+          font: `500 11px/1 ${PANTRY.mono}`, color: PANTRY.inkSoft,
+          letterSpacing: '.12em', textTransform: 'uppercase',
+          display: 'inline-flex', alignItems: 'center', gap: 6, padding: 0, marginBottom: 14,
+        }}>{I.arrowL}<span>{locale === 'zh' ? '返回' : 'Back'}</span></button>
+        <div style={{
+          font: `500 10px/1 ${PANTRY.mono}`, letterSpacing: '.22em',
+          textTransform: 'uppercase', color: PANTRY.inkMute, marginBottom: 8,
+        }}>{locale === 'zh' ? 'Signal 收件人' : 'Signal Recipients'}</div>
+        <h1 style={{
+          font: `400 ${surface === 'mobile' ? 30 : 42}px/1.05 ${PANTRY.display}`,
+          color: PANTRY.ink, margin: 0, letterSpacing: '-.01em',
+        }}>{locale === 'zh' ? '发送清单的对象' : 'Where lists go.'}</h1>
+      </div>
+
+      <div style={{ flex: 1, overflowY: 'auto', padding: surface === 'mobile' ? '14px 18px 24px' : '22px 40px 40px' }}>
+        <form onSubmit={submit} style={{
+          display: 'flex', flexDirection: surface === 'mobile' ? 'column' : 'row',
+          gap: 10, alignItems: surface === 'mobile' ? 'stretch' : 'flex-end',
+          padding: 16, border: `1px solid ${PANTRY.rule}`, borderRadius: 8,
+          background: PANTRY.cardBg, marginBottom: 18,
+        }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Field label={locale === 'zh' ? '名称' : 'Label'}>
+              <Input value={label} onChange={(e) => setLabel(e.target.value)}
+                placeholder={locale === 'zh' ? '例如：我' : 'e.g. Me'} />
+            </Field>
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Field label={locale === 'zh' ? '电话号码 (E.164)' : 'Phone (E.164)'}>
+              <Input value={phone} onChange={(e) => setPhone(e.target.value)}
+                placeholder="+15551234567" inputMode="tel" />
+            </Field>
+          </div>
+          <Btn kind="primary" type="submit" disabled={busy || !label.trim() || !phone.trim()}>
+            {I.plus}<span>{locale === 'zh' ? '添加' : 'Add'}</span>
+          </Btn>
+        </form>
+        {error && (
+          <div style={{
+            font: `400 12px/1.4 ${PANTRY.body}`, color: PANTRY.rustInk,
+            background: 'rgba(180,80,40,.08)', padding: '8px 10px', borderRadius: 4, marginBottom: 14,
+          }}>{error}</div>
+        )}
+        {recipients.length === 0 ? (
+          <div style={{
+            padding: '40px 20px', textAlign: 'center', color: PANTRY.inkMute,
+            font: `400 14px/1.5 ${PANTRY.body}`, border: `1px dashed ${PANTRY.rule}`, borderRadius: 8,
+          }}>{locale === 'zh' ? '尚未添加收件人。' : 'No recipients yet.'}</div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {recipients.map((r) => (
+              <div key={r.id} style={{
+                display: 'flex', alignItems: 'center', gap: 12,
+                padding: '12px 14px', border: `1px solid ${PANTRY.rule}`, borderRadius: 8,
+                background: PANTRY.cardBg,
+              }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ font: `500 14px/1.2 ${PANTRY.body}`, color: PANTRY.ink }}>{r.label}</div>
+                  <div style={{ font: `400 12px/1 ${PANTRY.mono}`, color: PANTRY.inkMute, marginTop: 4 }}>{r.phone}</div>
+                </div>
+                <button onClick={() => remove(r.id)} title={t('remove', locale)}
+                  style={{
+                    width: 32, height: 32, borderRadius: 6,
+                    border: `1px solid ${PANTRY.rule}`, background: PANTRY.paper,
+                    color: PANTRY.inkSoft, cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }}>{I.trash}</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─────────────────────────── Groups list ───────────────────────────
 type GroupsListProps = {
   groups: Group[];
   items: Item[];
+  recipients: Recipient[];
   onOpen: (g: Group) => void;
   onCompose: () => void;
   surface: Surface;
   onComplete: (id: string) => void;
+  onManageRecipients: () => void;
   locale: Locale;
 };
-function GroupsList({ groups, items, onOpen, onCompose, surface, onComplete, locale }: GroupsListProps) {
+function GroupsList({ groups, items, recipients, onOpen, onCompose, surface, onComplete, onManageRecipients, locale }: GroupsListProps) {
   const active = groups.filter((g) => !g.completed);
   const itemMap = useMemo(() => Object.fromEntries(items.map((i) => [i.id, i])), [items]);
+  const [sendingFor, setSendingFor] = useState<string | null>(null);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -536,27 +768,52 @@ function GroupsList({ groups, items, onOpen, onCompose, surface, onComplete, loc
                         font: `400 12px/1 ${PANTRY.body}`, color: PANTRY.inkMute, marginTop: 6,
                       }}>{totalUnits} {t('itemsCount', locale)}</div>
                     </div>
-                    <button onClick={(e) => { e.stopPropagation(); onComplete(g.id); }}
-                      title={t('markListComplete', locale)}
-                      style={{
-                        width: 36, height: 36, borderRadius: 999,
-                        border: `1.5px solid ${PANTRY.rule}`, background: PANTRY.paper,
-                        color: PANTRY.inkSoft, cursor: 'pointer',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        transition: 'background .15s, border-color .15s, color .15s',
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.background = PANTRY.rust;
-                        e.currentTarget.style.borderColor = PANTRY.rust;
-                        e.currentTarget.style.color = PANTRY.paper;
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = PANTRY.paper;
-                        e.currentTarget.style.borderColor = PANTRY.rule;
-                        e.currentTarget.style.color = PANTRY.inkSoft;
-                      }}>
-                      {I.check}
-                    </button>
+                    <div style={{ display: 'flex', gap: 8, position: 'relative' }}>
+                      <button onClick={(e) => { e.stopPropagation(); setSendingFor(sendingFor === g.id ? null : g.id); }}
+                        title="Send to Signal"
+                        style={{
+                          width: 36, height: 36, borderRadius: 999,
+                          border: `1.5px solid ${sendingFor === g.id ? PANTRY.ink : PANTRY.rule}`,
+                          background: sendingFor === g.id ? PANTRY.ink : PANTRY.paper,
+                          color: sendingFor === g.id ? PANTRY.paper : PANTRY.inkSoft, cursor: 'pointer',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          transition: 'background .15s, border-color .15s, color .15s',
+                        }}>
+                        {I.send}
+                      </button>
+                      <button onClick={(e) => { e.stopPropagation(); onComplete(g.id); }}
+                        title={t('markListComplete', locale)}
+                        style={{
+                          width: 36, height: 36, borderRadius: 999,
+                          border: `1.5px solid ${PANTRY.rule}`, background: PANTRY.paper,
+                          color: PANTRY.inkSoft, cursor: 'pointer',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          transition: 'background .15s, border-color .15s, color .15s',
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.background = PANTRY.rust;
+                          e.currentTarget.style.borderColor = PANTRY.rust;
+                          e.currentTarget.style.color = PANTRY.paper;
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.background = PANTRY.paper;
+                          e.currentTarget.style.borderColor = PANTRY.rule;
+                          e.currentTarget.style.color = PANTRY.inkSoft;
+                        }}>
+                        {I.check}
+                      </button>
+                      {sendingFor === g.id && (
+                        <SendPicker
+                          recipients={recipients}
+                          locale={locale}
+                          onClose={() => setSendingFor(null)}
+                          onManage={() => { setSendingFor(null); onManageRecipients(); }}
+                          onSend={async (ids) => {
+                            await sendGroupToSignal(g.id, ids, locale);
+                          }}
+                        />
+                      )}
+                    </div>
                   </header>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -965,6 +1222,7 @@ function GroupComposer({ initial, items, onSave, onCancel, onComplete, surface, 
 export type PantryAppProps = {
   items: Item[];
   groups: Group[];
+  recipients: Recipient[];
   surface?: Surface;
   initialView?: View;
   initialGroup?: Partial<Group> | null;
@@ -973,6 +1231,7 @@ export type PantryAppProps = {
 export default function PantryApp({
   items,
   groups,
+  recipients,
   surface: surfaceProp,
   initialView = 'groups',
   initialGroup = null,
@@ -1084,11 +1343,16 @@ export default function PantryApp({
   ) : view === 'catalogue' ? (
     <Catalogue surface={surface} locale={locale} items={items} q={q} setQ={setQ}
       onOpen={(it) => setEditingItem(it)} onAdd={() => setEditingItem({})} />
+  ) : view === 'recipients' ? (
+    <RecipientsView surface={surface} locale={locale} recipients={recipients}
+      onBack={() => setView('groups')} />
   ) : (
     <GroupsList surface={surface} locale={locale} groups={groups} items={items}
+      recipients={recipients}
       onOpen={(g) => setActiveGroup(g)}
       onCompose={() => setActiveGroup({})}
-      onComplete={handleComplete} />
+      onComplete={handleComplete}
+      onManageRecipients={() => setView('recipients')} />
   );
 
   if (surface === 'mobile') {
@@ -1143,6 +1407,7 @@ export default function PantryApp({
         </div>
         <NavItem id="groups" label={t('navLists', locale)} icon={I.cart} badge={groups.filter((g) => !g.completed).length} />
         <NavItem id="catalogue" label={t('navCatalogue', locale)} icon={I.book} badge={items.length} />
+        <NavItem id="recipients" label={locale === 'zh' ? '收件人' : 'Recipients'} icon={I.user} badge={recipients.length} />
         <div style={{ flex: 1 }} />
         <div style={{
           padding: '10px 8px', font: `400 11px/1.5 ${PANTRY.body}`, color: PANTRY.inkMute,

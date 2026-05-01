@@ -87,6 +87,8 @@ export type Group = {
 
 export const STORES = ['Freshco', 'T&T'] as const;
 
+export type Recipient = { id: string; label: string; phone: string };
+
 export function placeholderImg(label: string, hueA = 38, hueB = 30, light = 88): string {
   const a = `oklch(${light}% .04 ${hueA})`;
   const b = `oklch(${light - 4}% .04 ${hueB})`;
@@ -104,48 +106,21 @@ export function placeholderImg(label: string, hueA = 38, hueB = 30, light = 88):
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
-const CATALOGUE_SEED: Omit<Item, 'img' | 'nameZh'>[] = [
-  { id: 'i01', name: 'Hass Avocado',            hue: 130 },
-  { id: 'i02', name: 'Roma Tomato',             hue: 20  },
-  { id: 'i03', name: 'Bunched Cilantro',        hue: 145 },
-  { id: 'i04', name: 'Yellow Onion',            hue: 75  },
-  { id: 'i05', name: 'Russet Potato',           hue: 60  },
-  { id: 'i06', name: 'Lemon',                   hue: 95  },
-  { id: 'i07', name: 'Baby Spinach',            hue: 145 },
-  { id: 'i08', name: 'Garlic',                  hue: 70  },
-  { id: 'i09', name: 'Whole Milk',              hue: 80  },
-  { id: 'i10', name: 'Salted Butter',           hue: 70  },
-  { id: 'i11', name: 'Greek Yogurt, Plain',     hue: 80  },
-  { id: 'i12', name: 'Sharp Cheddar Block',     hue: 50  },
-  { id: 'i13', name: 'Large Brown Eggs',        hue: 50  },
-  { id: 'i14', name: 'Sourdough Loaf',          hue: 45  },
-  { id: 'i15', name: 'Corn Tortillas',          hue: 55  },
-  { id: 'i16', name: 'English Muffins',         hue: 40  },
-  { id: 'i17', name: 'Boneless Chicken Thigh',  hue: 25  },
-  { id: 'i18', name: 'Wild Salmon Fillet',      hue: 25  },
-  { id: 'i19', name: 'Ground Beef, 85/15',      hue: 20  },
-  { id: 'i20', name: 'Olive Oil, Extra Virgin', hue: 90  },
-  { id: 'i21', name: 'Kosher Salt',             hue: 60  },
-  { id: 'i22', name: 'Black Peppercorns',       hue: 30  },
-  { id: 'i23', name: 'Basmati Rice',            hue: 50  },
-  { id: 'i24', name: 'Black Beans, Canned',     hue: 35  },
-  { id: 'i25', name: 'Pasta, Rigatoni',         hue: 55  },
-  { id: 'i26', name: 'Sparkling Water',         hue: 200 },
-  { id: 'i27', name: 'Cold Brew Concentrate',   hue: 30  },
-  { id: 'i28', name: 'Oat Milk',                hue: 75  },
+export type CatalogueSeedEntry = Omit<Item, 'img'> & { image?: string };
+
+export const CATALOGUE_SEED: CatalogueSeedEntry[] = [
+  { id: 'i01', name: 'Five-spice bean curd', nameZh: '五香豆干', hue: 30  },
+  { id: 'i02', name: 'Sachima',              nameZh: '沙琪玛',   hue: 40  },
+  { id: 'i03', name: 'Winter melon',         nameZh: '冬瓜',     hue: 130 },
+  { id: 'i04', name: 'Garlic sprout',        nameZh: '蒜苔',     hue: 145 },
 ];
 
 export const CATALOGUE: Item[] = CATALOGUE_SEED.map((it) => ({
   ...it,
-  nameZh: null,
   img: placeholderImg(it.name.toUpperCase(), it.hue, it.hue - 10),
 }));
 
-export const GROUPS_SEED: Group[] = [
-  { id: 'g01', store: 'Freshco', date: '2026-04-22', items: ['i01','i02','i03','i04','i06','i17','i20','i25'].map((id) => ({ itemId: id, qty: 1 })), completed: false },
-  { id: 'g02', store: 'T&T',     date: '2026-04-23', items: ['i09','i10','i13','i14','i28','i26'].map((id) => ({ itemId: id, qty: 1 })),            completed: false },
-  { id: 'g03', store: 'Freshco', date: '2026-04-15', items: ['i05','i07','i08','i18','i21','i23'].map((id) => ({ itemId: id, qty: 1 })),            completed: true  },
-];
+export const GROUPS_SEED: Group[] = [];
 
 export function fmtGroupDateLong(group: Group, locale: Locale = 'en'): string {
   const d = new Date(group.date + 'T12:00:00');

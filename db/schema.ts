@@ -45,3 +45,10 @@ export const groupItemsRelations = relations(groupItems, ({ one }) => ({
   group: one(groups, { fields: [groupItems.groupId], references: [groups.id] }),
   item: one(items, { fields: [groupItems.itemId], references: [items.id] }),
 }));
+
+export const recipients = pgTable('recipients', {
+  id: text('id').primaryKey(),
+  label: text('label').notNull(),
+  phone: text('phone').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});

@@ -4,10 +4,14 @@ import { randomUUID } from 'crypto';
 import { eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { db } from '../db';
-import { items as itemsTable, groups as groupsTable, groupItems } from '../db/schema';
+import { items as itemsTable, groups as groupsTable, groupItems, recipients as recipientsTable } from '../db/schema';
+import { getGroups, getItems, getRecipients } from '../db/queries';
+import { buildGroupComposite, formatGroupForSignal, sendSignalMessage } from './lib/signal';
+import type { Locale } from './components/data';
 
 type ItemInput = { name: string; nameZh?: string | null; image?: string | null };
 type GroupInput = { store: string; date: string; items: { itemId: string; qty: number }[] };
+type RecipientInput = { label: string; phone: string };
 
 export async function createItem(data: ItemInput) {
   await db.insert(itemsTable).values({
@@ -74,4 +78,28 @@ export async function updateGroup(id: string, data: GroupInput) {
 export async function completeGroup(id: string) {
   await db.update(groupsTable).set({ completed: true }).where(eq(groupsTable.id, id));
   revalidatePath('/');
+}
+
+export async function createRecipient(data: RecipientInput) {
+  const label = data.label.trim();
+  const phone = data.phone.trim();
+  if (!label || !phone) throw new Error('Label and phone are required');
+  await db.insert(recipientsTable).values({ id: randomUUID(), label, phone });
+  revalidatePath('/');
+}
+
+export async function deleteRecipient(id: string) {
+  await db.delete(recipientsTable).where(eq(recipientsTable.id, id));
+  revalidatePath('/');
+}
+
+export async function sendGroupToSignal(groupId: string, recipientIds: string[], locale: Locale = 'en') {
+  const [groups, items, allRecipients] = await Promise.all([getGroups(), getItems(), getRecipients()]);
+  const group = groups.find((g) => g.id === groupId);
+  if (!group) throw new Error('Group not found');
+  const phones = allRecipients.filter((r) => recipientIds.includes(r.id)).map((r) => r.phone);
+  if (phones.length === 0) throw new Error('No recipients selected');
+  const text = formatGroupForSignal(group, items, locale);
+  const composite = await buildGroupComposite(group, items, locale);
+  await sendSignalMessage(text, phones, composite ? [composite] : []);
 }

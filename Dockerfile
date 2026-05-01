@@ -17,6 +17,11 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
+# Fonts for sharp/librsvg SVG text rendering (used by the Signal composite image).
+# font-noto-cjk covers Mandarin item names; ttf-dejavu covers Latin.
+RUN apk add --no-cache fontconfig ttf-dejavu font-noto-cjk \
+  && fc-cache -f
+
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 
 COPY --from=build --chown=nextjs:nodejs /app/.next/standalone ./
